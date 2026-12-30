@@ -412,3 +412,34 @@ test("a path reused across parses isn't prefixed in place", async () => {
     expect(P).toEqual(["k"]);
   }
 });
+
+test("addIssue does not mutate the issue object it receives", () => {
+  const taken = { code: "custom", message: "already taken" } as const;
+  const schema = z.string().transform((value, ctx) => {
+    ctx.addIssue(taken);
+    return value;
+  });
+
+  for (const target of [schema, z.compile(schema)]) {
+    const first = target.safeParse("first", { reportInput: true });
+    const second = target.safeParse("second", { reportInput: true });
+
+    expect(first.success).toBe(false);
+    expect(second.success).toBe(false);
+    if (!first.success) expect(first.error.issues[0].input).toBe("first");
+    if (!second.success) expect(second.error.issues[0].input).toBe("second");
+    expect(Object.keys(taken)).toEqual(["code", "message"]);
+  }
+
+  const frozen = Object.freeze({ code: "custom", message: "frozen" } as const);
+  const frozenSchema = z.string().transform((value, ctx) => {
+    ctx.addIssue(frozen);
+    return value;
+  });
+  const frozenResult = frozenSchema.safeParse("value", { reportInput: true });
+  expect(frozenResult.success).toBe(false);
+  if (!frozenResult.success) {
+    expect(frozenResult.error.issues[0].input).toBe("value");
+    expect(frozenResult.error.issues[0].message).toBe("frozen");
+  }
+});

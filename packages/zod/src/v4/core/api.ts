@@ -1714,13 +1714,13 @@ export function _superRefine<T>(
         payload.issues.push(util.issue(issue, payload.value, ch._zod.def));
       } else {
         // for Zod 3 backwards compatibility
-        const _issue: any = issue;
+        const _issue: any = util.issue(issue as any);
         if (_issue.fatal) _issue.continue = false;
         _issue.code ??= "custom";
         if (!("input" in _issue)) _issue.input = payload.value;
         _issue.inst ??= ch;
         _issue.continue ??= !ch._zod.def.abort; // abort is always undefined, so this is always true...
-        payload.issues.push(util.issue(_issue));
+        payload.issues.push(_issue);
       }
     };
 

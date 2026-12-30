@@ -415,6 +415,31 @@ describe("superRefine functionality", () => {
     expect(PATH).toEqual(["k"]);
   });
 
+  test("addIssue does not mutate the issue object it receives", () => {
+    const taken = { code: "custom", message: "already taken" } as const;
+    const schema = z.string().superRefine((_value, ctx) => ctx.addIssue(taken));
+
+    for (const target of [schema, z.compile(schema)]) {
+      const first = target.safeParse("first", { reportInput: true });
+      const second = target.safeParse("second", { reportInput: true });
+
+      expect(first.success).toEqual(false);
+      expect(second.success).toEqual(false);
+      if (!first.success) expect(first.error.issues[0].input).toEqual("first");
+      if (!second.success) expect(second.error.issues[0].input).toEqual("second");
+      expect(Object.keys(taken)).toEqual(["code", "message"]);
+    }
+
+    const frozen = Object.freeze({ code: "custom", message: "frozen" } as const);
+    const frozenSchema = z.string().superRefine((_value, ctx) => ctx.addIssue(frozen));
+    const frozenResult = frozenSchema.safeParse("value", { reportInput: true });
+    expect(frozenResult.success).toEqual(false);
+    if (!frozenResult.success) {
+      expect(frozenResult.error.issues[0].input).toEqual("value");
+      expect(frozenResult.error.issues[0].message).toEqual("frozen");
+    }
+  });
+
   test("should surface an explicit undefined input to the error map", () => {
     const schema = z.object({ a: z.string().optional() }).superRefine((val, ctx) => {
       if (!val.a) ctx.addIssue({ code: "custom", path: ["a"], input: val.a });
